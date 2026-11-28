@@ -13,7 +13,7 @@
 # recipe changes only when a manifest or the lock file changes, so a
 # commit to the workspace's own crates reuses the dependency layer
 # from the registry cache and compiles only those crates.
-FROM rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8 AS chef
+FROM rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254 AS chef
 
 # The builder runs on the same Debian release as the runtime below,
 # because the binary links against the builder's glibc and a newer
