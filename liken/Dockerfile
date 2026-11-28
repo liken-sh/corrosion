@@ -109,7 +109,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 # because the binary contains a prebuilt cr-sqlite shared object and
 # loads it at run time, and that object links against
 # glibc and libgcc. A static musl binary could not load it.
-FROM gcr.io/distroless/cc-debian13@sha256:dac90a25ffe03ebaace90cda886b081e61ab6cd77ac47eda51f7bcc15c320765
+FROM gcr.io/distroless/cc-debian13@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
 
 COPY --from=build /usr/src/corrosion/target/release/corrosion /corrosion
 
