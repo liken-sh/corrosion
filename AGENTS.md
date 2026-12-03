@@ -10,11 +10,13 @@ process that names one.
 
 ## What the fork is for
 
-The fork exists to control the image build and to keep performance,
-stability, and reliability fixes that `liken`'s clusters need. Do not
-make feature or usability changes here. A change that is not about the
-build, performance, stability, or reliability does not belong on the
-stack.
+The fork exists to control the image build and to keep the
+performance, stability, reliability, and security changes that
+`liken`'s clusters need. A security change can add settings, such as
+the settings that secure gossip with each pod's certificate from
+Kubernetes. Do not make other feature or usability changes here. A
+change that is not about the build, performance, stability,
+reliability, or security does not belong on the stack.
 
 Stay faithful to upstream. Do not move, rename, or restructure
 upstream's code. Every commit on the stack must rebase cleanly onto the

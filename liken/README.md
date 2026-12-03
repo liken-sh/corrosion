@@ -7,14 +7,17 @@ exists for two reasons:
 
 1. To publish an image, `ghcr.io/liken-sh/corrosion`, that the
    operators build on. Upstream publishes binaries, not an image.
-2. To carry a small stack of performance, stability, and
-   reliability fixes that liken's clusters need, whether or not
+2. To carry a small stack of performance, stability, reliability,
+   and security changes that liken's clusters need, whether or not
    upstream merges them.
 
 It is a shallow fork, and it stays faithful to upstream. It includes
-no feature or usability changes, and it never rearranges upstream's
-code. Each change on the stack is one small, self-contained commit
-that makes Corrosion faster or more reliable. A change that anyone
+no feature or usability changes except the settings that a security
+change needs, and it never rearranges upstream's code. Each change on
+the stack is one small, self-contained commit that makes Corrosion
+faster, more reliable, or more secure. The security changes let a
+liken cluster secure gossip with mutual TLS, with each pod's
+certificate from Kubernetes. A change that anyone
 who runs Corrosion would want can go upstream as a pull request, but
 the stack does not wait for upstream to merge it. `AGENTS.md` states
 these rules.
