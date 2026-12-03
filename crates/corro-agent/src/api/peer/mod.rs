@@ -1898,7 +1898,7 @@ mod tests {
 
         let change1 = Change {
             table: TableName("tests".into()),
-            pk: pack_columns(&vec![1i64.into()])?,
+            pk: pack_columns(&[1i64.into()])?,
             cid: ColumnName("text".into()),
             val: "one".into(),
             col_version: 1,
@@ -1910,7 +1910,7 @@ mod tests {
 
         let change2 = Change {
             table: TableName("tests".into()),
-            pk: pack_columns(&vec![2i64.into()])?,
+            pk: pack_columns(&[2i64.into()])?,
             cid: ColumnName("text".into()),
             val: "two".into(),
             col_version: 1,
@@ -2048,7 +2048,7 @@ mod tests {
 
         let change3 = Change {
             table: TableName("tests".into()),
-            pk: pack_columns(&vec![1i64.into()])?,
+            pk: pack_columns(&[1i64.into()])?,
             cid: ColumnName("text".into()),
             val: "one override".into(),
             col_version: 2,
@@ -2191,7 +2191,7 @@ mod tests {
         // overwrite v2
         let change4 = Change {
             table: TableName("tests".into()),
-            pk: pack_columns(&vec![2i64.into()])?,
+            pk: pack_columns(&[2i64.into()])?,
             cid: ColumnName("text".into()),
             val: "two override".into(),
             col_version: 2,
@@ -2243,11 +2243,8 @@ mod tests {
                 .map(|(col, val)| {
                     let c = Change {
                         table: TableName("wide".into()),
-                        pk: pack_columns(&vec![
-                            i.to_be_bytes().to_vec().into(),
-                            i.to_string().into(),
-                        ])
-                        .unwrap(),
+                        pk: pack_columns(&[i.to_be_bytes().to_vec().into(), i.to_string().into()])
+                            .unwrap(),
                         cid: ColumnName(col.into()),
                         val,
                         col_version: 1,

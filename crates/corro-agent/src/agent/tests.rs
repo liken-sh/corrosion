@@ -926,7 +926,7 @@ async fn process_failed_changes() -> eyre::Result<()> {
 
     let change6 = Change {
         table: TableName("tests".into()),
-        pk: pack_columns(&vec![6i64.into()])?,
+        pk: pack_columns(&[6i64.into()])?,
         cid: ColumnName("text".into()),
         val: "six".into(),
         col_version: 1,
@@ -938,7 +938,7 @@ async fn process_failed_changes() -> eyre::Result<()> {
 
     let bad_change = Change {
         table: TableName("tests".into()),
-        pk: pack_columns(&vec![6i64.into()])?,
+        pk: pack_columns(&[6i64.into()])?,
         cid: ColumnName("nonexistent".into()),
         val: "six".into(),
         col_version: 1,
@@ -1798,7 +1798,7 @@ async fn test_apply_buffered_version_in_chunks() -> eyre::Result<()> {
     let changes: Vec<_> = (0..=last_seq)
         .map(|i| Change {
             table: TableName("tests".into()),
-            pk: pack_columns(&vec![(i as i64 + 1).into()]).unwrap(),
+            pk: pack_columns(&[(i as i64 + 1).into()]).unwrap(),
             cid: ColumnName("text".into()),
             val: format!("row-{i}").into(),
             col_version: 1,
@@ -1931,7 +1931,7 @@ async fn test_schema_change_retries_all_fully_buffered_partials() -> eyre::Resul
                     version,
                     changes: vec![Change {
                         table: TableName("retry_after_schema_change".into()),
-                        pk: pack_columns(&vec![id.into()]).unwrap(),
+                        pk: pack_columns(&[id.into()]).unwrap(),
                         cid: ColumnName("text".into()),
                         val: text.to_owned().into(),
                         col_version: 1,

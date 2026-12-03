@@ -242,7 +242,7 @@ pub fn log_slow_inflight_queries() {
     let mut aggregated = HashMap::new();
     for queries_mu in IN_FLIGHT_QUERIES.iter() {
         let inflight_queries = queries_mu.lock().clone();
-        aggregated.extend(inflight_queries.into_iter());
+        aggregated.extend(inflight_queries);
     }
     aggregated.iter().for_each(|(sql, start_time)| {
         let elapsed = start_time.elapsed();

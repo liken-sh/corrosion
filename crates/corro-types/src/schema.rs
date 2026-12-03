@@ -659,15 +659,14 @@ pub fn apply_schema(
             info!("replacing index '{idx_name}' (drop + create)");
             tx.execute_batch(&format!(
                 "DROP INDEX {idx_name}; {}",
-                &Cmd::Stmt(Stmt::CreateIndex {
+                Cmd::Stmt(Stmt::CreateIndex {
                     unique: false,
                     if_not_exists: false,
                     idx_name: QualifiedName::single(Name(idx_name.clone())),
                     tbl_name: Name(index.tbl_name.clone()),
                     columns: index.columns.clone(),
                     where_clause: index.where_clause.clone(),
-                })
-                .to_string(),
+                }),
             ))?;
         }
     }

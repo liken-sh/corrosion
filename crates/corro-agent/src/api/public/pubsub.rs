@@ -23,7 +23,7 @@ use tokio::{
     task::{block_in_place, JoinError},
 };
 use tokio_util::sync::CancellationToken;
-use tracing::{debug, error, info, warn};
+use tracing::{debug, info, warn};
 use tripwire::Tripwire;
 use uuid::Uuid;
 
@@ -1621,7 +1621,7 @@ mod tests {
                 )])
                 .await;
 
-            if i % 2 == 0 {
+            if i.is_multiple_of(2) {
                 s_even
                     .assert_updates(vec![(
                         ChangeType::Insert,
@@ -2410,7 +2410,7 @@ mod tests {
 
         let change1 = Change {
             table: TableName("buftests".into()),
-            pk: pack_columns(&vec![1i64.into()])?,
+            pk: pack_columns(&[1i64.into()])?,
             cid: ColumnName("col1".into()),
             val: "one".into(),
             col_version: 1,
@@ -2422,7 +2422,7 @@ mod tests {
 
         let change2 = Change {
             table: TableName("buftests".into()),
-            pk: pack_columns(&vec![1i64.into()])?,
+            pk: pack_columns(&[1i64.into()])?,
             cid: ColumnName("col2".into()),
             val: "one line".into(),
             col_version: 1,
@@ -2496,7 +2496,7 @@ mod tests {
         // send partial change so it is buffered
         let change3 = Change {
             table: TableName("buftests".into()),
-            pk: pack_columns(&vec![2i64.into()])?,
+            pk: pack_columns(&[2i64.into()])?,
             cid: ColumnName("col1".into()),
             val: "two".into(),
             col_version: 1,
@@ -2538,7 +2538,7 @@ mod tests {
 
         let change4 = Change {
             table: TableName("buftests".into()),
-            pk: pack_columns(&vec![2i64.into()])?,
+            pk: pack_columns(&[2i64.into()])?,
             cid: ColumnName("col2".into()),
             val: "two line".into(),
             col_version: 1,

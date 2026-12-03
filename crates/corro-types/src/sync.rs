@@ -237,8 +237,7 @@ impl SyncStateV1 {
                 continue;
             }
             let other_haves = {
-                let mut haves =
-                    RangeInclusiveSet::from_iter([(CrsqlDbVersion(1)..=*head)].into_iter());
+                let mut haves = RangeInclusiveSet::from_iter([(CrsqlDbVersion(1)..=*head)]);
 
                 // remove needs
                 if let Some(other_need) = other.need.get(actor_id) {
@@ -250,7 +249,7 @@ impl SyncStateV1 {
 
                 // remove partials
                 if let Some(other_partials) = other.partial_need.get(actor_id) {
-                    for (v, _) in other_partials.iter() {
+                    for v in other_partials.keys() {
                         haves.remove(*v..=*v);
                     }
                 }

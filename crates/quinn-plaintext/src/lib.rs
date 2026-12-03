@@ -203,14 +203,13 @@ impl crypto::Session for PlaintextSession {
         trace!(side = ?self.side, "write_handshake");
 
         match self.initial_keys.take().or_else(|| {
-            self.handshake_keys.take().map(|k| {
+            self.handshake_keys.take().inspect(|_| {
                 if self.side.is_server() && !self.wrote_transporter_params {
                     self.params.write(buf);
                     self.wrote_transporter_params = true;
                     trace!("wrote data: {buf:?}");
                 }
                 trace!("taking handshake keys");
-                k
             })
         }) {
             Some(k) => Some(k),

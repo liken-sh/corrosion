@@ -112,7 +112,7 @@ fn handle_timer(
     }
 
     // sort by instant these were scheduled
-    v.sort_by(|a, b| a.1.cmp(&b.1));
+    v.sort_by_key(|a| a.1);
 
     for (timer, _) in v {
         if let Err(e) = foca.handle_timer(timer, &mut *runtime) {

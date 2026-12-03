@@ -1403,8 +1403,8 @@ async fn run_typing_unnest_case<T: Sync + Send + ToSql>(
         let q =
             format!("SELECT CAST(value0 AS {param_type}) FROM unnest(cast ($1 as {work_example}))");
         let r = client.query(&q, &[&example_data]).await;
-        if r.is_err() {
-            println!("[FAIL] {work_example}: {:?}", r.unwrap_err());
+        if let Err(e) = r {
+            println!("[FAIL] {work_example}: {e:?}");
             panic!("test failed");
         }
     }
@@ -1682,9 +1682,9 @@ async fn test_unnest_max_parameters() {
                 .await
                 .unwrap();
             for (i, row) in rows.iter().enumerate() {
-                for j in 0..per_column {
+                for (j, expected) in cols[i].iter().enumerate().take(per_column) {
                     let val: i64 = row.get(j);
-                    assert_eq!(val, cols[i][j]);
+                    assert_eq!(val, *expected);
                 }
             }
         }

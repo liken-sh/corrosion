@@ -672,7 +672,7 @@ pub async fn api_v1_table_stats(
                 }
 
                 let count: i64 = conn
-                    .prepare_cached(&format!("SELECT COUNT(*) FROM {}", &table))?
+                    .prepare_cached(&format!("SELECT COUNT(*) FROM {}", table))?
                     .query_row((), |row| row.get(0))?;
 
                 total_count += count;

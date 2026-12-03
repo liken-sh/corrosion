@@ -282,15 +282,11 @@ impl Default for PlumtreeConfig {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[derive(Default)]
 pub enum BroadcastConfig {
+    #[default]
     Gossip,
     Plumtree(PlumtreeConfig),
-}
-
-impl Default for BroadcastConfig {
-    fn default() -> Self {
-        Self::Gossip
-    }
 }
 
 impl BroadcastConfig {

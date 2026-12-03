@@ -25,7 +25,6 @@ use tokio::sync::OnceCell;
 use tokio::sync::{mpsc, RwLock as TokioRwLock};
 use tokio_util::sync::CancellationToken;
 use tracing::debug;
-use tracing::error;
 use tracing::trace;
 use tracing::warn;
 use uuid::Uuid;

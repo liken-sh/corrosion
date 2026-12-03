@@ -99,8 +99,7 @@ pub fn load_pg_class_entries(
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
     })?;
 
-    let mut idx_offset = table_names.len();
-    for row in index_rows {
+    for (idx_offset, row) in (table_names.len()..).zip(index_rows) {
         let (index_name, tbl_name) = row?;
         let oid = FIRST_USER_OID + idx_offset as i64;
         // Use the parent table's row estimate for the index too.
@@ -116,7 +115,6 @@ pub fn load_pg_class_entries(
             relam: 403, // btree
             reltuples,
         });
-        idx_offset += 1;
     }
 
     Ok(entries)

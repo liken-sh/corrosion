@@ -109,7 +109,7 @@ impl SubsManager {
             let mut inner = self.0.write();
             std::mem::take(&mut inner.handles)
         };
-        for (_, handle) in handles.iter() {
+        for handle in handles.values() {
             handle.cleanup().await;
         }
     }

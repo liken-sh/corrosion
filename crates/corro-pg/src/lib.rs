@@ -4900,7 +4900,7 @@ fn extract_params<'schema, 'stmt>(
                     // not aliased!
                     SqliteName::Id(id) => {
                         // find the first one to match
-                        for (_, table) in tables.iter() {
+                        for table in tables.values() {
                             if let Some(col) = table.columns.get(&id.0) {
                                 let (sqlite_type, source) = col.sql_type();
                                 params.insert(Param {
@@ -4996,7 +4996,7 @@ fn extract_params<'schema, 'stmt>(
                             // not aliased!
                             SqliteName::Id(id) => {
                                 // find the first one to match
-                                for (_, table) in tables.iter() {
+                                for table in tables.values() {
                                     if let Some(col) = table.columns.get(&id.0) {
                                         let (sqlite_type, source) = col.sql_type();
                                         params.insert(Param {

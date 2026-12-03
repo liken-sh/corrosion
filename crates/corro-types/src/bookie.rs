@@ -1255,6 +1255,9 @@ mod tests {
         Ok(())
     }
 
+    // Each `[a..=b].into()` builds a `RangeInclusiveSet` of one range, which
+    // is what the lint takes for a mistyped `Vec` of numbers.
+    #[allow(clippy::single_range_in_vec_init)]
     #[test]
     fn test_booked_insert_partials_db() -> rusqlite::Result<()> {
         _ = tracing_subscriber::fmt::try_init();

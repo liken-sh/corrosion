@@ -1392,7 +1392,7 @@ mod tests {
             for i in (1i64..=10i64).rev() {
                 let crsql_row = Change {
                     table: TableName("tests".into()),
-                    pk: pack_columns(&vec![i.into()])?,
+                    pk: pack_columns(&[i.into()])?,
                     cid: ColumnName("text".into()),
                     val: "two override".into(),
                     col_version: 1,
@@ -1480,7 +1480,7 @@ mod tests {
         let partial = |actor: ActorId, version: u64, seq: u64| {
             let crsql_row = Change {
                 table: TableName("tests".into()),
-                pk: pack_columns(&vec![(seq as i64 + 1 + version as i64 * 100).into()]).unwrap(),
+                pk: pack_columns(&[(seq as i64 + 1 + version as i64 * 100).into()]).unwrap(),
                 cid: ColumnName("text".into()),
                 val: "partial".into(),
                 col_version: 1,
@@ -1514,7 +1514,7 @@ mod tests {
             // write connection, leaving the queue free to fill up
             let crsql_row = Change {
                 table: TableName("tests".into()),
-                pk: pack_columns(&vec![1i64.into()])?,
+                pk: pack_columns(&[1i64.into()])?,
                 cid: ColumnName("text".into()),
                 val: "b ten".into(),
                 col_version: 1,
@@ -1620,7 +1620,7 @@ mod tests {
         let change = |version: u64| -> eyre::Result<_> {
             let crsql_row = Change {
                 table: TableName("tests".into()),
-                pk: pack_columns(&vec![(version as i64).into()])?,
+                pk: pack_columns(&[(version as i64).into()])?,
                 cid: ColumnName("text".into()),
                 val: format!("version {version}").into(),
                 col_version: 1,
@@ -1848,7 +1848,7 @@ mod tests {
         let create_change = |version: u64| -> ChangeV1 {
             let crsql_row = Change {
                 table: TableName("tests".into()),
-                pk: pack_columns(&vec![(version as i64).into()]).unwrap(),
+                pk: pack_columns(&[(version as i64).into()]).unwrap(),
                 cid: ColumnName("text".into()),
                 val: "test value".into(),
                 col_version: 1,
@@ -2147,7 +2147,7 @@ mod tests {
         let create_change = |version: u64| -> ChangeV1 {
             let crsql_row = Change {
                 table: TableName("tests".into()),
-                pk: pack_columns(&vec![(version as i64).into()]).unwrap(),
+                pk: pack_columns(&[(version as i64).into()]).unwrap(),
                 cid: ColumnName("text".into()),
                 val: "test value".into(),
                 col_version: 1,
