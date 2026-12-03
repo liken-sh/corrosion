@@ -84,6 +84,7 @@ impl GossipTls {
             .ok_or_else(|| eyre::eyre!("tls.mode requires tls.peer_uri_san"))?;
         let provider = super::crypto_provider(&tls.key_exchange_groups)?;
         let loaded = read(&tls.cert_file, &tls.key_file, &ca_file, &provider)?;
+        super::metrics::loaded(&loaded);
         Ok(Self {
             cert_file: tls.cert_file.clone(),
             key_file: tls.key_file.clone(),
@@ -248,7 +249,8 @@ impl ServerCertVerifier for PeerVerifier {
         now: UnixTime,
     ) -> Result<ServerCertVerified, rustls::Error> {
         self.0
-            .verify_peer(end_entity, intermediates, PeerRole::Server, now)?;
+            .verify_peer(end_entity, intermediates, PeerRole::Server, now)
+            .inspect_err(super::metrics::refused)?;
         Ok(ServerCertVerified::assertion())
     }
 
@@ -298,7 +300,8 @@ impl ClientCertVerifier for PeerVerifier {
         now: UnixTime,
     ) -> Result<ClientCertVerified, rustls::Error> {
         self.0
-            .verify_peer(end_entity, intermediates, PeerRole::Client, now)?;
+            .verify_peer(end_entity, intermediates, PeerRole::Client, now)
+            .inspect_err(super::metrics::refused)?;
         Ok(ClientCertVerified::assertion())
     }
 

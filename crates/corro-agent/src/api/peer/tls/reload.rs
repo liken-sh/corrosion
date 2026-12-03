@@ -129,6 +129,7 @@ impl GossipTls {
             &self.provider,
         ) {
             Ok(loaded) => {
+                super::metrics::loaded(&loaded);
                 let bundle_changed = loaded.ca_ders != self.loaded.load().ca_ders;
                 self.loaded.store(Arc::new(loaded));
                 self.generation.send_modify(|g| {
@@ -141,6 +142,7 @@ impl GossipTls {
             }
             Err(e) => {
                 warn!("kept the gossip TLS files read before: {e}");
+                metrics::counter!("corro.gossip.tls.reload.failures").increment(1);
                 self.generation.send_modify(|g| g.failures += 1);
             }
         }
@@ -151,10 +153,17 @@ impl GossipTls {
     /// without this a connection would outlive the certificate and the CA
     /// that admitted it. `role` is the peer's side of the handshake.
     pub fn track(self: &Arc<Self>, conn: quinn::Connection, role: PeerRole) {
+        let open = super::metrics::OpenConnection::new(&conn, role);
         let Some(certs) = conn
             .peer_identity()
             .and_then(|id| id.downcast::<Vec<CertificateDer<'static>>>().ok())
         else {
+            // A plaintext connection of a permissive agent has no
+            // certificate to watch, and is counted until it closes.
+            tokio::spawn(async move {
+                conn.closed().await;
+                drop(open);
+            });
             return;
         };
         let Some(end_entity) = certs.first().cloned() else {
@@ -166,6 +175,7 @@ impl GossipTls {
         let tls = self.clone();
         let mut generation = self.subscribe();
         tokio::spawn(async move {
+            let _open = open;
             let expiry = tokio::time::sleep(expires_in);
             tokio::pin!(expiry);
             let mut bundles = generation.borrow_and_update().bundles;
@@ -175,6 +185,7 @@ impl GossipTls {
                     _ = &mut expiry => {
                         info!(peer = %conn.remote_address(), "closing a gossip connection: the peer's certificate expired");
                         conn.close(CLOSE_PEER_UNTRUSTED.into(), b"peer certificate expired");
+                        metrics::counter!("corro.gossip.tls.connections.closed", "reason" => "expired").increment(1);
                         return;
                     }
                     changed = generation.changed() => {
@@ -189,6 +200,7 @@ impl GossipTls {
                         if let Err(e) = tls.verify_peer(&end_entity, &certs[1..], role, UnixTime::now()) {
                             info!(peer = %conn.remote_address(), "closing a gossip connection: the new CAs refuse the peer's certificate: {e}");
                             conn.close(CLOSE_PEER_UNTRUSTED.into(), b"peer certificate no longer verifies");
+                            metrics::counter!("corro.gossip.tls.connections.closed", "reason" => "untrusted").increment(1);
                             return;
                         }
                     }

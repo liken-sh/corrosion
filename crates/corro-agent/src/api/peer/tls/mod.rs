@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 mod identity;
+mod metrics;
 mod reload;
 mod version;
 
@@ -89,6 +90,8 @@ mod agent_tests;
 mod group_tests;
 #[cfg(test)]
 mod identity_tests;
+#[cfg(test)]
+mod metrics_tests;
 #[cfg(test)]
 mod reload_tests;
 #[cfg(test)]

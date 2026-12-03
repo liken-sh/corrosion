@@ -991,6 +991,7 @@ dependencies = [
  "inotify 0.11.5",
  "itertools 0.14.0",
  "metrics",
+ "metrics-util",
  "opentelemetry",
  "parking_lot",
  "pin-project-lite",
