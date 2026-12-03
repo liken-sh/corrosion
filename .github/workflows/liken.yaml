@@ -14,10 +14,11 @@
 # in order. A development build never moves :latest, so a cluster
 # that pulls a release keeps pulling releases.
 #
-# There is no test gate here. The commits on the liken branch are
-# upstream's, which upstream's CI tested, plus the fork's stack, and
-# each commit in the stack has an upstream pull request that runs
-# the same CI. liken/README.md explains the stack.
+# The test job runs the workspace's tests, and the release waits for
+# it. Upstream's CI tests upstream's commits and each pull request that
+# the fork sends, but a liken-only commit on the stack has no pull
+# request, so this job is the only CI that tests it. liken/README.md
+# explains the stack.
 name: liken
 
 on:
@@ -46,7 +47,41 @@ env:
   COSIGN: ghcr.io/sigstore/cosign/cosign:v3.1.4@sha256:0f06154836d2de34f887a5c273506d52ca43edaa1d9e53e6510fa78a48f69c2d
 
 jobs:
+  # The tests run with upstream's nextest profile `ci`, which retries a
+  # failed test and runs the integration tests one at a time. The job
+  # downloads nextest's release binary, and checks it against the digest
+  # below, so the review of a change to the pin is a review of what the
+  # job runs. The toolchain is the Rust that the image builds with.
+  # .cargo/config.toml links with clang and mold, and the runner image does
+  # not have mold. An apt-get install would download a version that no
+  # commit names, so the job links with the default cc. RUSTFLAGS replaces
+  # the rustflags of .cargo/config.toml, so it repeats each of them except
+  # the one that selects mold.
+  test:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    env:
+      RUSTUP_TOOLCHAIN: "1.100.0"
+      CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: cc
+      RUSTFLAGS: -C force-frame-pointers -C symbol-mangling-version=v0 --cfg tokio_unstable
+      NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz
+      NEXTEST_SHA256: d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install the toolchain and nextest
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          curl -fsSL "$NEXTEST_URL" -o "$RUNNER_TEMP/nextest.tar.gz"
+          echo "$NEXTEST_SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin"
+
+      - name: Run the workspace's tests
+        run: cargo nextest run --profile ci --workspace --locked
+
   release:
+    needs: test
     runs-on: ubuntu-26.04
     # packages: write pushes the image and its signature. id-token:
     # write lets the job ask GitHub for the OIDC token that cosign
