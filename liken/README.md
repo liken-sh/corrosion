@@ -68,6 +68,8 @@ This list is the whole state of the fork. Keep it current.
 | f666037a | a `tls.mode` agent watches its credential and CA directories with inotify and reloads them; it closes a connection whose peer the new CAs refuse, and each connection at its peer certificate's `notAfter` | liken only |
 | 204f4e82 | TLS gossip uses the QUIC version 0x6c6b6e31 and plaintext keeps version 1, so both share a port; adds `tls.mode = "permissive"`, which accepts both and falls back to plaintext on Version Negotiation; an agent with `plaintext = true` and a `tls.mode` refuses to start | liken only |
 | c3cbcdff | adds the gossip TLS metrics: certificate expiry, CAs, failed reloads, refused peers by reason, closed connections by reason, and connections by direction, mode, and key exchange group | liken only |
+| 649941f6 | the workspace passes `cargo clippy --all-targets -- -D warnings` under Rust 1.100 | liken only |
+| e4642c3c | a version that carries two changes at one seq, which cr-sqlite writes when a copy merges versions out of order, keeps both: the sync chunker reads every change at `last_seq` and splits only between seqs, and `__corro_buffered_changes` is keyed on the change, through an unnumbered migration | not sent |
 
 The upstream column lists the pull request, `liken only` for a
 change that serves only liken's use, or `not sent` for a universal
