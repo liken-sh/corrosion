@@ -4,9 +4,14 @@ use std::sync::Arc;
 
 mod identity;
 mod reload;
+mod version;
 
 pub use identity::{GossipTls, PeerRole};
 pub use reload::{Generation, CLOSE_PEER_UNTRUSTED};
+pub use version::{
+    client_endpoint, mode, refuse_plaintext_with_mode, server_endpoint, TlsClientCrypto,
+    VersionedServerConfig, PLAINTEXT_QUIC_VERSION, TLS_QUIC_VERSION,
+};
 
 use rustls::crypto::{aws_lc_rs, CryptoProvider, SupportedKxGroup};
 
@@ -79,6 +84,8 @@ mod tests {
 }
 
 #[cfg(test)]
+mod agent_tests;
+#[cfg(test)]
 mod group_tests;
 #[cfg(test)]
 mod identity_tests;
@@ -86,3 +93,5 @@ mod identity_tests;
 mod reload_tests;
 #[cfg(test)]
 pub(crate) mod testca;
+#[cfg(test)]
+mod version_tests;

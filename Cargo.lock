@@ -1009,6 +1009,7 @@ dependencies = [
  "seahash",
  "serde",
  "serde_json",
+ "socket2",
  "spawn",
  "speedy",
  "sqlite-pool",

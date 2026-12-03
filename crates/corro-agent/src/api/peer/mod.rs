@@ -154,13 +154,15 @@ fn build_quinn_transport_config(config: &GossipConfig) -> quinn::TransportConfig
 }
 
 async fn build_quinn_server_config(config: &GossipConfig) -> eyre::Result<quinn::ServerConfig> {
+    tls::refuse_plaintext_with_mode(config)?;
     let mut server_config = if config.plaintext {
         quinn_plaintext::server_config()
-    } else if let Some(tls) = config.tls.as_ref().filter(|tls| tls.mode.is_some()) {
+    } else if let (Some(mode), Some(tls)) = (tls::mode(config), config.tls.as_ref()) {
         let tls = tls::GossipTls::shared(tls)?;
-        quinn::ServerConfig::with_crypto(Arc::new(
-            quinn::crypto::rustls::QuicServerConfig::try_from(tls.server_config()?)?,
-        ))
+        quinn::ServerConfig::with_crypto(Arc::new(tls::VersionedServerConfig::new(
+            mode,
+            tls.server_config()?,
+        )?))
     } else {
         let tls = config
             .tls
@@ -233,17 +235,18 @@ async fn build_quinn_server_config(config: &GossipConfig) -> eyre::Result<quinn:
 pub async fn gossip_server_endpoint(config: &GossipConfig) -> eyre::Result<quinn::Endpoint> {
     let server_config = build_quinn_server_config(config).await?;
 
-    Ok(quinn::Endpoint::server(server_config, config.bind_addr)?)
+    match tls::mode(config) {
+        Some(mode) => tls::server_endpoint(mode, server_config, config.bind_addr),
+        None => Ok(quinn::Endpoint::server(server_config, config.bind_addr)?),
+    }
 }
 
 async fn build_quinn_client_config(config: &GossipConfig) -> eyre::Result<quinn::ClientConfig> {
+    tls::refuse_plaintext_with_mode(config)?;
     let mut client_config = if config.plaintext {
         quinn_plaintext::client_config()
-    } else if let Some(tls) = config.tls.as_ref().filter(|tls| tls.mode.is_some()) {
-        let tls = tls::GossipTls::shared(tls)?;
-        quinn::ClientConfig::new(Arc::new(quinn::crypto::rustls::QuicClientConfig::try_from(
-            tls.client_config()?,
-        )?))
+    } else if let (Some(_), Some(tls)) = (tls::mode(config), config.tls.as_ref()) {
+        tls::TlsClientCrypto::client_config(tls::GossipTls::shared(tls)?.client_config()?)?
     } else {
         let tls = config
             .tls
@@ -308,6 +311,12 @@ async fn build_quinn_client_config(config: &GossipConfig) -> eyre::Result<quinn:
         )?))
     };
 
+    client_config.transport_config(Arc::new(client_transport_config(config)));
+
+    Ok(client_config)
+}
+
+fn client_transport_config(config: &GossipConfig) -> quinn::TransportConfig {
     let mut transport_config = build_quinn_transport_config(config);
 
     // client should send keepalives!
@@ -315,9 +324,19 @@ async fn build_quinn_client_config(config: &GossipConfig) -> eyre::Result<quinn:
         config.idle_timeout_secs as u64 / 2,
     )));
 
-    client_config.transport_config(Arc::new(transport_config));
+    transport_config
+}
 
-    Ok(client_config)
+/// The plaintext client configuration that a `permissive` agent dials with
+/// when a peer answers its TLS dial with Version Negotiation, which is how a
+/// plaintext agent refuses TLS.
+pub fn gossip_plaintext_fallback(config: &GossipConfig) -> Option<quinn::ClientConfig> {
+    if tls::mode(config) != Some(corro_types::config::TlsMode::Permissive) {
+        return None;
+    }
+    let mut client_config = quinn_plaintext::client_config();
+    client_config.transport_config(Arc::new(client_transport_config(config)));
+    Some(client_config)
 }
 
 pub async fn gossip_client_endpoint(
@@ -326,7 +345,10 @@ pub async fn gossip_client_endpoint(
 ) -> eyre::Result<quinn::Endpoint> {
     let client_config = build_quinn_client_config(config).await?;
 
-    let mut client = quinn::Endpoint::client(bind_addr)?;
+    let mut client = match tls::mode(config) {
+        Some(mode) => tls::client_endpoint(mode, bind_addr)?,
+        None => quinn::Endpoint::client(bind_addr)?,
+    };
 
     client.set_default_client_config(client_config);
     Ok(client)

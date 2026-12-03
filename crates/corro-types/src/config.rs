@@ -610,7 +610,8 @@ pub struct TlsConfig {
     #[serde(default = "default_key_exchange_groups")]
     pub key_exchange_groups: String,
 
-    /// Secures gossip with a peer identity. When set, the agent presents
+    /// Secures gossip with a peer identity, on a QUIC version of its own so
+    /// that plaintext and TLS can share a port. When set, the agent presents
     /// the certificate in `cert_file`, with the key in `key_file`, as its
     /// server and its client certificate, which can be one file. It requires
     /// a certificate from each peer, which must chain to a CA in `ca_file`
@@ -628,6 +629,10 @@ pub struct TlsConfig {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum TlsMode {
+    /// The agent accepts plaintext and TLS connections on one port, and
+    /// dials TLS first and plaintext when the peer does not accept TLS. A
+    /// cluster runs it while it moves between plaintext and `mutual`.
+    Permissive,
     /// Every connection uses TLS and verifies the peer's identity.
     Mutual,
 }
@@ -985,6 +990,64 @@ pub struct TableReapConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // liken's library-operator configures gossip TLS with these variables,
+    // over an image's config.toml that sets plaintext = true.
+    #[test]
+    fn gossip_tls_reads_from_the_environment() {
+        let toml = r#"
+            [db]
+            path = "/var/lib/corrosion/state.db"
+            [api]
+            addr = "127.0.0.1:8080"
+            [gossip]
+            addr = "[::]:8787"
+            plaintext = true
+        "#;
+        let credentials = "/var/run/library.liken.sh/gossip/credentials/credentials.pem";
+        let env = [
+            ("GOSSIP__PLAINTEXT", "false"),
+            ("GOSSIP__TLS__MODE", "permissive"),
+            ("GOSSIP__TLS__CERT_FILE", credentials),
+            ("GOSSIP__TLS__KEY_FILE", credentials),
+            (
+                "GOSSIP__TLS__CA_FILE",
+                "/var/run/library.liken.sh/gossip/trust/ca.pem",
+            ),
+            (
+                "GOSSIP__TLS__PEER_URI_SAN",
+                "spiffe://library.liken.sh/ns/default/store/catalog",
+            ),
+            (
+                "GOSSIP__TLS__KEY_EXCHANGE_GROUPS",
+                "X25519MLKEM768,SECP256R1MLKEM768",
+            ),
+        ];
+        let config: Config = config::Config::builder()
+            .add_source(config::File::from_str(toml, config::FileFormat::Toml))
+            .add_source(
+                config::Environment::default().separator("__").source(Some(
+                    env.iter()
+                        .map(|(k, v)| (k.to_string(), v.to_string()))
+                        .collect(),
+                )),
+            )
+            .build()
+            .unwrap()
+            .try_deserialize()
+            .unwrap();
+
+        assert!(!config.gossip.plaintext);
+        let tls = config.gossip.tls.unwrap();
+        assert_eq!(tls.mode, Some(TlsMode::Permissive));
+        assert_eq!(tls.cert_file, credentials);
+        assert_eq!(tls.key_file, credentials);
+        assert_eq!(
+            tls.peer_uri_san.as_deref(),
+            Some("spiffe://library.liken.sh/ns/default/store/catalog")
+        );
+        assert_eq!(tls.key_exchange_groups, "X25519MLKEM768,SECP256R1MLKEM768");
+    }
 
     #[test]
     fn stream_flush_timeout_defaults_to_ten_milliseconds() {

@@ -20,8 +20,8 @@ use tokio::{
 };
 use tracing::{debug, debug_span, info, trace, warn, Instrument};
 
-use crate::api::peer::gossip_client_endpoint;
 use crate::api::peer::tls::{GossipTls, PeerRole};
+use crate::api::peer::{gossip_client_endpoint, gossip_plaintext_fallback};
 
 #[derive(Debug, Clone)]
 pub struct Transport(Arc<TransportInner>);
@@ -38,6 +38,8 @@ struct TransportInner {
     /// The gossip TLS of a `tls.mode`, which closes a connection when its
     /// peer no longer verifies.
     tls: Option<Arc<GossipTls>>,
+    /// A `permissive` agent's plaintext dial, for a peer that refuses TLS.
+    plaintext_fallback: Option<quinn::ClientConfig>,
 }
 
 #[derive(Debug)]
@@ -122,6 +124,7 @@ impl Transport {
             path_snapshots: Default::default(),
             rtt_marks: Default::default(),
             tls: GossipTls::for_config(config)?,
+            plaintext_fallback: gossip_plaintext_fallback(config),
         })))
     }
 
@@ -284,12 +287,23 @@ impl Transport {
         let endpoint = endpoints[endpoint_idx].clone();
 
         async {
-            match tokio::time::timeout(
-                Duration::from_secs(5),
-                endpoint.connect(addr, &server_name)?,
-            )
-            .await
-            {
+            let connecting = endpoint.connect(addr, &server_name)?;
+            let dial = async {
+                match (connecting.await, &self.0.plaintext_fallback) {
+                    (Err(quinn::ConnectionError::VersionMismatch), Some(fallback)) => {
+                        debug!(%addr, "the peer does not accept gossip TLS, dialing it in plaintext");
+                        Ok(endpoint
+                            .connect_with(fallback.clone(), addr, &server_name)?
+                            .await)
+                    }
+                    (result, _) => Ok::<_, quinn::ConnectError>(result),
+                }
+            };
+            let dialed = match tokio::time::timeout(Duration::from_secs(5), dial).await {
+                Ok(dialed) => Ok(dialed?),
+                Err(elapsed) => Err(elapsed),
+            };
+            match dialed {
                 Ok(Ok(conn)) => {
                     histogram!(
                         "corro.transport.connect.time.v2.seconds",
