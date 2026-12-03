@@ -609,6 +609,27 @@ pub struct TlsConfig {
     /// environment variables that configure an agent have no list separator.
     #[serde(default = "default_key_exchange_groups")]
     pub key_exchange_groups: String,
+
+    /// Secures gossip with a peer identity. When set, the agent presents
+    /// the certificate in `cert_file`, with the key in `key_file`, as its
+    /// server and its client certificate, which can be one file. It requires
+    /// a certificate from each peer, which must chain to a CA in `ca_file`
+    /// and have the URI SAN `peer_uri_san`. It ignores `client`, and it
+    /// refuses to start without `ca_file` or `peer_uri_san`, or with
+    /// `insecure`.
+    #[serde(default)]
+    pub mode: Option<TlsMode>,
+
+    /// The URI SAN that each peer's certificate must have, in a `mode`.
+    #[serde(default)]
+    pub peer_uri_san: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum TlsMode {
+    /// Every connection uses TLS and verifies the peer's identity.
+    Mutual,
 }
 
 /// Each default group is a hybrid of a classical group and ML-KEM-768, so

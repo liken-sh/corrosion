@@ -47,6 +47,7 @@ rand = { workspace = true }
 rangemap = { workspace = true }
 rusqlite = { workspace = true }
 rustls = { workspace = true }
+rustls-webpki = { version = "0.103", default-features = false, features = ["std", "aws-lc-rs"] }
 seahash = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
@@ -58,6 +59,7 @@ strum = { workspace = true }
 tempfile = { workspace = true }
 thiserror = { workspace = true }
 time = { workspace = true }
+x509-parser = "0.18"
 tokio = { workspace = true }
 tokio-stream = { workspace = true }
 tokio-util = { workspace = true }
@@ -75,6 +77,7 @@ governor.workspace = true
 zstd = { workspace = true }
 
 [dev-dependencies]
+rcgen = { workspace = true, features = ["aws_lc_rs_unstable"] }
 tokio = { workspace = true, features = ["test-util"] }
 corro-tests = { path = "../corro-tests" }
 reqwest.workspace = true

@@ -156,6 +156,11 @@ fn build_quinn_transport_config(config: &GossipConfig) -> quinn::TransportConfig
 async fn build_quinn_server_config(config: &GossipConfig) -> eyre::Result<quinn::ServerConfig> {
     let mut server_config = if config.plaintext {
         quinn_plaintext::server_config()
+    } else if let Some(tls) = config.tls.as_ref().filter(|tls| tls.mode.is_some()) {
+        let tls = Arc::new(tls::GossipTls::new(tls)?);
+        quinn::ServerConfig::with_crypto(Arc::new(
+            quinn::crypto::rustls::QuicServerConfig::try_from(tls.server_config()?)?,
+        ))
     } else {
         let tls = config
             .tls
@@ -234,6 +239,11 @@ pub async fn gossip_server_endpoint(config: &GossipConfig) -> eyre::Result<quinn
 async fn build_quinn_client_config(config: &GossipConfig) -> eyre::Result<quinn::ClientConfig> {
     let mut client_config = if config.plaintext {
         quinn_plaintext::client_config()
+    } else if let Some(tls) = config.tls.as_ref().filter(|tls| tls.mode.is_some()) {
+        let tls = Arc::new(tls::GossipTls::new(tls)?);
+        quinn::ClientConfig::new(Arc::new(quinn::crypto::rustls::QuicClientConfig::try_from(
+            tls.client_config()?,
+        )?))
     } else {
         let tls = config
             .tls
@@ -2510,6 +2520,8 @@ mod tests {
                 }),
                 insecure: false,
                 key_exchange_groups: corro_types::config::default_key_exchange_groups(),
+                mode: None,
+                peer_uri_san: None,
             }),
             idle_timeout_secs: 30,
             remove_down_after_secs: 2 * 24 * 3600,

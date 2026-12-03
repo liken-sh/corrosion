@@ -2,6 +2,10 @@
 
 use std::sync::Arc;
 
+mod identity;
+
+pub use identity::{GossipTls, PeerRole};
+
 use rustls::crypto::{aws_lc_rs, CryptoProvider, SupportedKxGroup};
 
 /// Installs aws-lc-rs as the process's default crypto provider. reqwest
@@ -74,3 +78,7 @@ mod tests {
 
 #[cfg(test)]
 mod group_tests;
+#[cfg(test)]
+mod identity_tests;
+#[cfg(test)]
+pub(crate) mod testca;

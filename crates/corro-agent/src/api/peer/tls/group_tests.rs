@@ -33,6 +33,8 @@ async fn files(groups: &str) -> Files {
         insecure: false,
         client: None,
         key_exchange_groups: groups.into(),
+        mode: None,
+        peer_uri_san: None,
     };
     tokio::fs::write(&tls.cert_file, server.cert.pem())
         .await

@@ -1000,9 +1000,11 @@ dependencies = [
  "quoted-string",
  "rand 0.9.5",
  "rangemap",
+ "rcgen",
  "reqwest",
  "rusqlite",
  "rustls",
+ "rustls-webpki",
  "seahash",
  "serde",
  "serde_json",
@@ -1025,6 +1027,7 @@ dependencies = [
  "tripwire",
  "uhlc",
  "uuid",
+ "x509-parser",
  "zstd",
 ]
 
