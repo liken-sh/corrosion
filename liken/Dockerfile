@@ -21,11 +21,10 @@ FROM rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a
 # toolchain. .cargo/config.toml links with clang and mold, so those
 # two packages are the whole of what the build adds.
 #
-# The base's Rust is the version that liken's own crates build with.
-# Upstream's rust-toolchain.toml names an older channel, and rustup
-# would install that channel at build time. RUSTUP_TOOLCHAIN overrides
-# the file, so the build uses the base's toolchain and installs none,
-# and the file remains as upstream wrote it.
+# The base's Rust is the version that liken's own crates build with,
+# and the stack's rust-toolchain.toml names the same version.
+# RUSTUP_TOOLCHAIN overrides that file, so the build uses the base's
+# toolchain and installs none, even when the two versions differ.
 ENV RUSTUP_TOOLCHAIN=1.100.0
 RUN apt-get update \
     && apt-get install -y --no-install-recommends clang mold \
