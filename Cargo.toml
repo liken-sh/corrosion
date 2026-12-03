@@ -60,7 +60,13 @@ parking_lot = { version = "0.12.1", features = ["arc_lock"] }
 pin-project-lite = "0.2.9"
 quinn = "0.11.12"
 quinn-proto = "0.11.18"
-quinn-plaintext = "0.3.0"
+# The fork carries a copy of quinn-plaintext 0.3.0, because the release
+# on crates.io panics on a datagram that any peer can send, and its
+# repository has not changed since 2025-08-27. A path dependency, and
+# not [patch.crates-io], because cargo-chef masks the version of each
+# local crate in the image build, and a patch to a masked version no
+# longer matches.
+quinn-plaintext = { path = "crates/quinn-plaintext" }
 quoted-string = "0.6.1"
 rand = { version = "0.9", features = ["small_rng"] }
 rangemap = { version = "1.5.1", features = ["serde1"] }
