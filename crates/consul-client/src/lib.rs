@@ -75,6 +75,9 @@ impl Client {
                 .use_preconfigured_tls(tls_config)
                 .build()
         } else {
+            // reqwest reads the process's default crypto provider to build
+            // its TLS, and panics when none is installed.
+            let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
             reqwest::ClientBuilder::new().build()
         };
 

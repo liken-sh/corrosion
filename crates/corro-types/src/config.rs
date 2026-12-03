@@ -603,6 +603,18 @@ pub struct TlsConfig {
     /// Mutual TLS configuration
     #[serde(default)]
     pub client: Option<TlsClientConfig>,
+
+    /// The key exchange groups that gossip TLS offers and accepts, as rustls
+    /// names them, separated by commas. The value is one string because the
+    /// environment variables that configure an agent have no list separator.
+    #[serde(default = "default_key_exchange_groups")]
+    pub key_exchange_groups: String,
+}
+
+/// Each default group is a hybrid of a classical group and ML-KEM-768, so
+/// a connection stays secret unless an attacker breaks both halves.
+pub fn default_key_exchange_groups() -> String {
+    "X25519MLKEM768,SECP256R1MLKEM768".into()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -41,6 +41,8 @@ use tokio_util::codec::{Encoder, FramedRead, LengthDelimitedCodec};
 use tracing::{debug, error, info, info_span, trace, warn, Instrument};
 use tracing_opentelemetry::OpenTelemetrySpanExt;
 
+pub mod tls;
+
 use crate::agent::SyncRecvError;
 use crate::transport::{Transport, TransportError};
 
@@ -178,7 +180,10 @@ async fn build_quinn_server_config(config: &GossipConfig) -> eyre::Result<quinn:
                 .collect::<eyre::Result<Vec<_>>>()?
         };
 
-        let server_crypto = rustls::ServerConfig::builder();
+        let server_crypto = rustls::ServerConfig::builder_with_provider(tls::crypto_provider(
+            &tls.key_exchange_groups,
+        )?)
+        .with_protocol_versions(&[&rustls::version::TLS13])?;
 
         let server_crypto = if tls.client.is_some() {
             let ca_file = tls.ca_file.as_ref().context(
@@ -235,7 +240,9 @@ async fn build_quinn_client_config(config: &GossipConfig) -> eyre::Result<quinn:
             .as_ref()
             .ok_or_else(|| eyre::eyre!("tls config required"))?;
 
-        let client_crypto = rustls::ClientConfig::builder();
+        let provider = tls::crypto_provider(&tls.key_exchange_groups)?;
+        let client_crypto = rustls::ClientConfig::builder_with_provider(provider.clone())
+            .with_protocol_versions(&[&rustls::version::TLS13])?;
 
         let client_crypto = if let Some(ca_file) = &tls.ca_file {
             let mut root_store = rustls::RootCertStore::empty();
@@ -260,11 +267,7 @@ async fn build_quinn_client_config(config: &GossipConfig) -> eyre::Result<quinn:
 
             client_crypto
                 .dangerous()
-                .with_custom_certificate_verifier(SkipServerVerification::new(
-                    rustls::crypto::CryptoProvider::get_default()
-                        .context("crypto not configured correctly")?
-                        .clone(),
-                ))
+                .with_custom_certificate_verifier(SkipServerVerification::new(provider))
         };
 
         let client_crypto = if let Some(config) = &tls.client {
@@ -2506,6 +2509,7 @@ mod tests {
                     key_file: client_key_file,
                 }),
                 insecure: false,
+                key_exchange_groups: corro_types::config::default_key_exchange_groups(),
             }),
             idle_timeout_secs: 30,
             remove_down_after_secs: 2 * 24 * 3600,

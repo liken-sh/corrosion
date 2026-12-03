@@ -12,6 +12,7 @@ repository.workspace = true
 workspace = true
 
 [dependencies]
+rustls = { workspace = true }
 bytes = { workspace = true }
 corro-api-types = { version = "0.3.0-alpha.0", path = "../corro-api-types" }
 futures = { workspace = true }

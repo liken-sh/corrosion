@@ -687,6 +687,7 @@ async fn process_cli(mut cli: Cli) -> eyre::Result<()> {
 }
 
 fn main() {
+    corro_agent::api::peer::tls::install_default_crypto_provider();
     let cli: Cli = Cli::parse();
 
     if cli.version_hash {

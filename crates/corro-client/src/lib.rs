@@ -35,8 +35,16 @@ pub struct CorrosionApiClient {
     api_client: reqwest::Client,
 }
 
+/// Installs aws-lc-rs as the process's default crypto provider, which
+/// reqwest reads to build its TLS and panics without. The workspace links
+/// rustls with aws-lc-rs alone, so rustls has no other provider to choose.
+fn install_crypto_provider() {
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
+}
+
 impl CorrosionApiClient {
     pub fn new(api_addr: SocketAddr) -> Result<Self, reqwest::Error> {
+        install_crypto_provider();
         Ok(Self {
             api_addr,
             api_client: reqwest::ClientBuilder::new()
@@ -54,6 +62,7 @@ impl CorrosionApiClient {
         api_addr: SocketAddr,
         auth_token: Option<String>,
     ) -> Result<Self, Error> {
+        install_crypto_provider();
         let mut builder = reqwest::ClientBuilder::new()
             .http2_prior_knowledge()
             .connect_timeout(HTTP2_CONNECT_TIMEOUT)
