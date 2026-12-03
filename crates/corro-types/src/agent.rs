@@ -418,7 +418,16 @@ pub fn migrate(clock: Arc<uhlc::HLC>, conn: &mut Connection) -> rusqlite::Result
         Box::new(crsqlite_v0_17_migration(clock)),
     ];
 
-    crate::sqlite::migrate(conn, migrations)
+    crate::sqlite::migrate(conn, migrations)?;
+
+    // Upstream numbers its migrations by their index in the list above, so a
+    // fork migration in the list would take an index that a later upstream
+    // migration uses, and a database that ran ours would skip upstream's. This
+    // one checks the table's key and does nothing when the key is current, so
+    // it runs on every start, after the numbered migrations.
+    let tx = conn.transaction()?;
+    crate::buffered_changes::key_buffered_changes_by_change(&tx)?;
+    tx.commit()
 }
 
 fn init_migration(tx: &Transaction) -> rusqlite::Result<()> {

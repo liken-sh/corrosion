@@ -16,6 +16,14 @@ mod uni;
 pub mod util;
 
 #[cfg(test)]
+mod buffered_seq_tests;
+#[cfg(test)]
+mod progress_delete_tests;
+#[cfg(test)]
+mod progress_fixture;
+#[cfg(test)]
+mod second_hop_tests;
+#[cfg(test)]
 mod tests;
 
 use bytes::Bytes;

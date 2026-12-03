@@ -4,6 +4,7 @@ pub mod agent;
 pub mod api;
 pub mod bookie;
 pub mod broadcast;
+pub mod buffered_changes;
 pub mod change;
 pub mod channel;
 pub mod compress;

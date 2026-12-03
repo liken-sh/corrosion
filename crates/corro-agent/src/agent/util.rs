@@ -751,7 +751,7 @@ async fn clear_buffered_changes(
                 );
 
                 let buf_count = tx
-                    .prepare_cached("DELETE FROM __corro_buffered_changes WHERE (site_id, db_version, seq) IN (SELECT site_id, db_version, seq FROM __corro_buffered_changes WHERE site_id = ? AND db_version >= ? AND db_version <= ? LIMIT ?)")?
+                    .prepare_cached(r#"DELETE FROM __corro_buffered_changes WHERE (site_id, db_version, seq, "table", pk, cid) IN (SELECT site_id, db_version, seq, "table", pk, cid FROM __corro_buffered_changes WHERE site_id = ? AND db_version >= ? AND db_version <= ? LIMIT ?)"#)?
                     .execute(params![actor_id, versions.start(), versions.end(), TO_CLEAR_COUNT])?;
 
                 tx.commit()?;
@@ -1632,7 +1632,10 @@ pub fn process_incomplete_version<T: Deref<Target = rusqlite::Connection> + Comm
                     unnest(:table_arr, :pk_arr, :cid_arr, :val_arr, :col_version_arr, :db_version_arr, :site_id_arr, :cl_arr, :seq_arr, :ts_arr)
                 -- Otherwise sqlite will think ON CONFLICT is part of a JOIN
                 WHERE TRUE
-                ON CONFLICT (site_id, db_version, seq)
+                -- Two peers can send the same change, which the buffer keeps
+                -- once. Two different changes can share a seq, and the key
+                -- keeps both.
+                ON CONFLICT (site_id, db_version, seq, "table", pk, cid)
                     DO NOTHING
                 RETURNING
                     "table"
@@ -1704,7 +1707,8 @@ pub fn process_complete_version<T: Deref<Target = rusqlite::Connection> + Commit
     //     "number of changes is equal to the seq len",
     //     &details
     // );
-    debug_assert!(len <= seqs.len(), "change from actor {actor_id} version {version} has len {len} but seqs range is {seqs:?} and last_seq is {last_seq}");
+    // The count can also exceed the seqs range, because a version can carry
+    // two changes with one seq when cr-sqlite writes a sentinel during a merge.
 
     // Insert all the changes in a single statement
     // This will return a non zero rowid only if the change impacted the database

@@ -103,6 +103,15 @@ where
     }
 }
 
+impl<I> ChunkedChanges<I>
+where
+    I: Iterator<Item = rusqlite::Result<Change>>,
+{
+    fn next_has_seq(&mut self, seq: CrsqlSeq) -> bool {
+        matches!(self.iter.peek(), Some(Ok(next)) if next.seq == seq)
+    }
+}
+
 impl<I> Iterator for ChunkedChanges<I>
 where
     I: Iterator<Item = rusqlite::Result<Change>>,
@@ -135,6 +144,15 @@ where
 
                     let size = self.changes.insert(change);
                     self.buffered_size += size;
+
+                    // A version can carry two changes with one seq, because
+                    // cr-sqlite gives a sentinel that it writes during a merge
+                    // the seq of the merged column change. A chunk ends only
+                    // between two seqs, so that its range names every change
+                    // it carries.
+                    if self.next_has_seq(self.last_pushed_seq) {
+                        continue;
+                    }
 
                     if self.last_pushed_seq == self.last_seq {
                         // this was the last seq! break early
@@ -386,3 +404,7 @@ mod tests {
         (changeset, size)
     }
 }
+
+#[cfg(test)]
+#[path = "change_seq_tests.rs"]
+mod seq_tests;
