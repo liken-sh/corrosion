@@ -21,6 +21,7 @@ use tokio::{
 use tracing::{debug, debug_span, info, trace, warn, Instrument};
 
 use crate::api::peer::gossip_client_endpoint;
+use crate::api::peer::tls::{GossipTls, PeerRole};
 
 #[derive(Debug, Clone)]
 pub struct Transport(Arc<TransportInner>);
@@ -34,6 +35,9 @@ struct TransportInner {
     /// Last `path.latest_rtt` pushed per peer by [`Transport::sample_rtts`],
     /// used to skip re-pushing a measurement that has not moved.
     rtt_marks: StdMutex<HashMap<SocketAddr, Duration>>,
+    /// The gossip TLS of a `tls.mode`, which closes a connection when its
+    /// peer no longer verifies.
+    tls: Option<Arc<GossipTls>>,
 }
 
 #[derive(Debug)]
@@ -117,6 +121,7 @@ impl Transport {
             rtt_tx,
             path_snapshots: Default::default(),
             rtt_marks: Default::default(),
+            tls: GossipTls::for_config(config)?,
         })))
     }
 
@@ -292,6 +297,9 @@ impl Transport {
                     )
                     .record(start.elapsed().as_secs_f64());
                     tracing::Span::current().record("rtt", conn.rtt().as_secs_f64());
+                    if let Some(tls) = &self.0.tls {
+                        tls.track(conn.clone(), PeerRole::Server);
+                    }
                     Ok(conn)
                 }
                 Ok(Err(e)) => {

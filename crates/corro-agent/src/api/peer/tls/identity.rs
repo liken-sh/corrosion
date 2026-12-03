@@ -44,6 +44,15 @@ pub struct GossipTls {
     peer_uri_san: String,
     pub(crate) provider: Arc<CryptoProvider>,
     pub(crate) loaded: ArcSwap<Loaded>,
+    pub(crate) generation: tokio::sync::watch::Sender<super::reload::Generation>,
+    /// Stops the task that watches the files when the last user drops this.
+    pub(crate) stop: tokio_util::sync::CancellationToken,
+}
+
+impl Drop for GossipTls {
+    fn drop(&mut self) {
+        self.stop.cancel();
+    }
 }
 
 impl std::fmt::Debug for GossipTls {
@@ -82,6 +91,8 @@ impl GossipTls {
             peer_uri_san,
             provider,
             loaded: ArcSwap::from_pointee(loaded),
+            generation: tokio::sync::watch::Sender::new(Default::default()),
+            stop: Default::default(),
         })
     }
 

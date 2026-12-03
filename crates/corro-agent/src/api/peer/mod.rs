@@ -157,7 +157,7 @@ async fn build_quinn_server_config(config: &GossipConfig) -> eyre::Result<quinn:
     let mut server_config = if config.plaintext {
         quinn_plaintext::server_config()
     } else if let Some(tls) = config.tls.as_ref().filter(|tls| tls.mode.is_some()) {
-        let tls = Arc::new(tls::GossipTls::new(tls)?);
+        let tls = tls::GossipTls::shared(tls)?;
         quinn::ServerConfig::with_crypto(Arc::new(
             quinn::crypto::rustls::QuicServerConfig::try_from(tls.server_config()?)?,
         ))
@@ -240,7 +240,7 @@ async fn build_quinn_client_config(config: &GossipConfig) -> eyre::Result<quinn:
     let mut client_config = if config.plaintext {
         quinn_plaintext::client_config()
     } else if let Some(tls) = config.tls.as_ref().filter(|tls| tls.mode.is_some()) {
-        let tls = Arc::new(tls::GossipTls::new(tls)?);
+        let tls = tls::GossipTls::shared(tls)?;
         quinn::ClientConfig::new(Arc::new(quinn::crypto::rustls::QuicClientConfig::try_from(
             tls.client_config()?,
         )?))

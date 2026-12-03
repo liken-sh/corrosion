@@ -3,8 +3,10 @@
 use std::sync::Arc;
 
 mod identity;
+mod reload;
 
 pub use identity::{GossipTls, PeerRole};
+pub use reload::{Generation, CLOSE_PEER_UNTRUSTED};
 
 use rustls::crypto::{aws_lc_rs, CryptoProvider, SupportedKxGroup};
 
@@ -80,5 +82,7 @@ mod tests {
 mod group_tests;
 #[cfg(test)]
 mod identity_tests;
+#[cfg(test)]
+mod reload_tests;
 #[cfg(test)]
 pub(crate) mod testca;

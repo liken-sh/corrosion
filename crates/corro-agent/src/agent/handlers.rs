@@ -16,6 +16,7 @@ use crate::{
         SyncClientError, ANNOUNCE_INTERVAL,
     },
     api::peer::parallel_sync,
+    api::peer::tls::{GossipTls, PeerRole},
     transport::Transport,
 };
 use antithesis_sdk::{assert_always, assert_sometimes};
@@ -138,6 +139,12 @@ pub fn spawn_incoming_connection_handlers(
         };
 
         counter!("corro.peer.connection.accept.total").increment(1);
+
+        match GossipTls::for_config(&agent.config().gossip) {
+            Ok(Some(tls)) => tls.track(conn.clone(), PeerRole::Client),
+            Ok(None) => {}
+            Err(e) => warn!("could not track the gossip TLS of {remote_addr}: {e}"),
+        }
 
         trace!("accepted a QUIC conn from {remote_addr}");
 
