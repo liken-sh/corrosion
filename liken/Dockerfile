@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1
 
-# The image this fork publishes: the corrosion binary and nothing
-# else. The libraries and clusters that run it layer their own
+# The image this fork publishes: the corrosion binary and the glibc
+# and libgcc libraries that it loads, and nothing else. The libraries and clusters that run it layer their own
 # configuration and schema on top, so this image knows nothing about
 # what it will replicate. The checkout is the build context, so the
 # image is exactly the commit that the tag names.
 #
-# The build is in three stages so that the image cache keeps the
+# The compile is in three stages so that the image cache keeps the
 # dependencies. A planner stage reduces the tree to a recipe of its
 # manifests; a build stage compiles every dependency from that
 # recipe, then copies the source in and compiles the workspace. The
@@ -102,14 +102,26 @@ COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
     CARGO_PROFILE_RELEASE_STRIP=true cargo auditable build --release --locked --bin corrosion
 
-# The runtime is distroless: a libc, libgcc, and nothing else, no
-# shell and no tools, because an agent stores a replicated database
-# and serves requests over its pod's network. It is not `scratch`,
-# because the binary contains a prebuilt cr-sqlite shared object and
-# loads it at run time, and that object links against
-# glibc and libgcc. A static musl binary could not load it.
-FROM gcr.io/distroless/cc-debian13@sha256:e8343d4a7da8bb210df0c3ea29de38bbadbba6c773bed0cd8bde506fca3a5c44
+# The closure is the part of Debian that the binary loads: glibc's
+# libraries and its loader, and libgcc. The binary contains a prebuilt
+# cr-sqlite shared object, crates/corro-types/crsqlite-linux-x86_64.so,
+# and loads it at run time, and that object links against glibc and
+# libgcc too, so the script reads the libraries of both. A static musl
+# binary could not load the object. The stage runs on the builder's
+# image, so the glibc in the image is the one the binary was built
+# against.
+FROM chef AS closure
+COPY --from=build /usr/src/corrosion/target/release/corrosion /corrosion
+COPY crates/corro-types/crsqlite-linux-x86_64.so /crsqlite.so
+COPY liken/closure.sh /closure.sh
+RUN sh /closure.sh /out /corrosion /crsqlite.so
 
+# The runtime is scratch with the closure, and no shell and no tools,
+# because an agent stores a replicated database and serves requests
+# over its pod's network. An agent's TLS names its own CA file, so the
+# image has no CA bundle.
+FROM scratch
+COPY --from=closure /out /
 COPY --from=build /usr/src/corrosion/target/release/corrosion /corrosion
 
 # The entrypoint is the bare binary, so `corrosion agent`, `corrosion

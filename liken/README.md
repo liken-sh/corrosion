@@ -162,9 +162,9 @@ what the fork ships, from these sources:
 - After each push, `liken.yaml` calls `.github/workflows/scan.yaml`,
   which scans the image that the push published with Trivy and
   uploads the findings under the code scanning category
-  `trivy/corrosion`. Trivy reads the Debian packages of the
-  distroless base and the crates that `cargo auditable` recorded in
-  the binary. It reports only a vulnerability that has a fixed
+  `trivy/corrosion`. Trivy reads the records of the Debian packages
+  that `liken/closure.sh` copied files from, and the crates that
+  `cargo auditable` recorded in the binary. It reports only a vulnerability that has a fixed
   version.
 - `scan.yaml` also runs on a timer, on every third day of the month,
   and scans the newest published image again. A vulnerability that
@@ -181,17 +181,23 @@ The Trivy pin and the action pins follow the liken repository's
 
 ## The build
 
-`liken/Dockerfile` builds in three stages with cargo-chef, so the
+`liken/Dockerfile` compiles in three stages with cargo-chef, so the
 registry cache at `ghcr.io/liken-sh/corrosion:buildcache` keeps the
 compiled dependencies between runs. A commit that touches only the
 workspace's own crates compiles those crates and nothing else. A
 change to `Cargo.lock` or a manifest compiles the dependencies once
 more, and the next run keeps that too.
 
-The image is distroless, not `scratch`. Corrosion embeds a prebuilt
-cr-sqlite shared object and loads it at run time, and that object
-needs glibc and libgcc. A static musl binary could not load it, so
-the smallest base that runs it is `distroless/cc`.
+The image is built from `scratch`, and a fourth stage runs
+`liken/closure.sh` to copy in the part of Debian that the binary
+loads. Corrosion embeds a prebuilt cr-sqlite shared object and loads
+it at run time, and that object needs glibc and libgcc. A static musl
+binary could not load it. So the image contains glibc's loader,
+`libc`, `libm`, and `libgcc_s`, the dpkg records of `libc6`,
+`libgcc-s1`, and `base-files` that a scanner reads, and their
+copyright files. Corrosion writes the cr-sqlite object to a new
+directory under `/tmp` on each start, so the script also creates
+`/tmp`.
 
 A consumer pins the image by digest, and the digest moves only when
 the consumer chooses to move it. So a Corrosion change reaches a

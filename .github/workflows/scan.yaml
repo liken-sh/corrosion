@@ -172,8 +172,8 @@ jobs:
 
   # The scan reads the image from the registry by its version tag. The
   # workflow never pushes a version tag twice, so the tag names the
-  # bytes that a cluster pulls. Trivy reads the Debian package records
-  # of the distroless base and the crate list that `cargo auditable`
+  # bytes that a cluster pulls. Trivy reads the records of the Debian
+  # packages that liken/closure.sh copied files from, and the crate list that `cargo auditable`
   # records in the binary, and looks for known vulnerabilities only:
   # GitHub's secret scanning reads the repository that the image is
   # built from. It reports only a vulnerability that has a fixed
