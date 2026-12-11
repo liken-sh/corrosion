@@ -18,8 +18,9 @@
 #
 # The liken repository's vulkan/closure.sh does the same for liken's
 # own images. Its record of sources names the snapshot.debian.org
-# date that those builders install from, and this builder installs
-# from the rust image's own Debian sources, so this script is separate.
+# date of Debian sid that those builders install from. This builder
+# is the rust image on Debian trixie, and liken/Dockerfile names its
+# sources, so this script is separate.
 set -eu
 
 out=$1

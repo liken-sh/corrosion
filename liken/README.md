@@ -61,7 +61,7 @@ This list is the whole state of the fork. Keep it current.
 | 8305efbb | zstd moves to 0.14 with zstd-safe 8, and circular-buffer to 2.0, for their advisories; the RTT window takes the renamed `FixedCircularBuffer` | liken only |
 | 3e91c888 | corro-tpl renders a template with its result typed as `()`, because Rust 1.100 infers `!` for the untyped result of `rhai_tpl::Template::render` and every render fails | not sent |
 | e623b7f2 | every crate in the lockfile moves to its newest semver-compatible release, among them hyper 1.13.0, h2 0.4.21, and zstd-sys 2.2.0, which bundles zstd 1.6.0 | liken only |
-| b14d10a6 | `rust-toolchain.toml` names Rust 1.100.0, the toolchain of the release image, because the lockfile does not build on upstream's 1.89 | liken only |
+| b14d10a6 | `rust-toolchain.toml` names Rust 1.100.1, the toolchain of the release image, because the lockfile does not build on upstream's 1.89 | liken only |
 | 1bb68109 | the fork carries quinn-plaintext 0.3.0 in `crates/quinn-plaintext`, which the workspace depends on by path; a malformed transport parameter refuses one connection, and a packet shorter than its tag is dropped, instead of panicking and poisoning the endpoint's mutex | liken only |
 | c61e9005 | every rustls user, and quinn, pgwire, reqwest, and rcgen, moves from ring to aws-lc-rs; adds `tls.key_exchange_groups`, default `X25519MLKEM768,SECP256R1MLKEM768`; pins quinn-proto to exactly 0.11.19 for its private `__rustls-post-quantum-test` feature | liken only |
 | 2859e952 | adds `tls.mode = "mutual"` and `tls.peer_uri_san`: each side verifies the peer's chain to `ca_file` and its URI SAN, with no IP or DNS name check, from one credential file | liken only |

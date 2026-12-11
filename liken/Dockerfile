@@ -13,7 +13,7 @@
 # recipe changes only when a manifest or the lock file changes, so a
 # commit to the workspace's own crates reuses the dependency layer
 # from the registry cache and compiles only those crates.
-FROM rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a23b493f5ce8ea254 AS chef
+FROM rust:1.100.1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS chef
 
 # The builder runs on the same Debian release as the runtime below,
 # because the binary links against the builder's glibc and a newer
@@ -25,7 +25,7 @@ FROM rust:1.100.0-trixie@sha256:e84068000361bf3d4a5ba2b7647f62893528b1eb9f847d7a
 # and the stack's rust-toolchain.toml names the same version.
 # RUSTUP_TOOLCHAIN overrides that file, so the build uses the base's
 # toolchain and installs none, even when the two versions differ.
-ENV RUSTUP_TOOLCHAIN=1.100.0
+ENV RUSTUP_TOOLCHAIN=1.100.1
 RUN apt-get update \
     && apt-get install -y --no-install-recommends clang mold \
     && rm -rf /var/lib/apt/lists/*
@@ -107,10 +107,45 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,targe
 # cr-sqlite shared object, crates/corro-types/crsqlite-linux-x86_64.so,
 # and loads it at run time, and that object links against glibc and
 # libgcc too, so the script reads the libraries of both. A static musl
-# binary could not load the object. The stage runs on the builder's
-# image, so the glibc in the image is the one the binary was built
-# against.
+# binary could not load the object.
 FROM chef AS closure
+
+# The binary is built against the glibc of the rust image, and the
+# closure takes Debian's security update of the same glibc 2.41
+# series. A security update to a Debian stable release keeps the ABI,
+# so the binary loads the updated libraries. Debian publishes the
+# update to trixie-security before Docker Hub rebuilds the rust image
+# on it, and a scan of the image reports each advisory that the update
+# fixes until the image has it.
+#
+# The update comes from one day of snapshot.debian.org, and the
+# install names each version, so this commit states what the build
+# downloads. The stage removes the rust image's own sources, so apt
+# reads no other archive. libc6-dev in the rust image depends on the
+# exact version of libc6, so apt also upgrades libc6-dev and
+# libc-dev-bin from the same snapshot. The closure copies neither of
+# them. The Release file of a snapshot is past its Valid-Until date,
+# so apt must not check that date. apt still checks the Release file
+# against the Debian archive keys, and each package against the
+# Release file.
+#
+# Remove this step when the rust image above includes 2.41-12+deb13u6
+# or a newer version. When the image has the same version, the
+# install changes nothing. When the image has a newer version, apt
+# refuses to downgrade libc6 and the build fails here.
+RUN rm /etc/apt/sources.list.d/debian.sources \
+    && printf '%s\n' \
+        'Types: deb' \
+        'URIs: https://snapshot.debian.org/archive/debian-security/20261209T000000Z/' \
+        'Suites: trixie-security' \
+        'Components: main' \
+        'Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp' \
+        'Check-Valid-Until: no' \
+        >/etc/apt/sources.list.d/snapshot.sources \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends libc6=2.41-12+deb13u6 libc-bin=2.41-12+deb13u6 \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY --from=build /usr/src/corrosion/target/release/corrosion /corrosion
 COPY crates/corro-types/crsqlite-linux-x86_64.so /crsqlite.so
 COPY liken/closure.sh /closure.sh

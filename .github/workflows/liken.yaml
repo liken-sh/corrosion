@@ -62,7 +62,7 @@ jobs:
     permissions:
       contents: read
     env:
-      RUSTUP_TOOLCHAIN: "1.100.0"
+      RUSTUP_TOOLCHAIN: "1.100.1"
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: cc
       RUSTFLAGS: -C force-frame-pointers -C symbol-mangling-version=v0 --cfg tokio_unstable
       NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz
