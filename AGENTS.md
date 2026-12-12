@@ -46,11 +46,14 @@ wait for upstream to merge it.
 
 ## Prose
 
-Anything you write in the fork's own files, and every commit message,
-follows `liken`'s writing rules: active voice, simple tenses, one topic
-per sentence, one meaning per word. A comment says what the code does now
-and why, not how it got there. A commit message is one line on what
-changed, a blank line, then a short paragraph on why, with a link to the
-upstream pull request when there is one.
+Follow the [`liken` writing guide](https://github.com/liken-sh/liken/blob/main/brand/voice.md)
+in the fork's own files and commit messages. Write for someone who
+understands Corrosion but may be new to the way `liken` deploys it.
+Explain why a change matters to those clusters.
 
-Code that goes upstream follows upstream's conventions, not these.
+Use comments to explain how the code works now and why. Put the
+history in the commit message. Summarize the change in the subject,
+leave a blank line, then explain the reason in a short paragraph.
+Link to the upstream pull request when there is one.
+
+Follow upstream conventions in code intended for upstream.
