@@ -93,17 +93,18 @@ jobs:
         run: cargo nextest run --profile ci --workspace --locked
 
   # The image builds while the tests run, because each takes minutes and
-  # neither needs the other. This job writes only the :buildcache tag,
-  # which no cluster runs. The release job pushes the image once both jobs
-  # pass.
+  # neither needs the other. This job pushes the image by its digest, with
+  # no tag, so no cluster finds it. The release job gives it its tags once
+  # both jobs pass.
   image:
     runs-on: ubuntu-26.04
-    # packages: write pushes the layer cache.
+    # packages: write pushes the image and its layer cache.
     permissions:
       contents: read
       packages: write
     outputs:
       version: ${{ steps.version.outputs.version }}
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       # The checkout fetches the whole history, because git describe
       # below needs the tags.
@@ -156,25 +157,57 @@ jobs:
       # The image's build is the `corrosion` target of docker-bake.hcl,
       # the same target that `make -C liken image` builds on a
       # workstation. It reads and writes the :buildcache tag beside the
-      # image, so the release job finds every layer there, and so does a
-      # tag's run on a commit that liken already built. This build loads
-      # the image into Docker for the proof below, and Docker's image
-      # store keeps no attestations, so the push is a second build.
+      # image, so the next run compiles the dependencies only when they
+      # change.
+      #
+      # This is the only build of the image. A second build in another
+      # job would compile the binary again, because the context includes
+      # .git, whose files differ between two checkouts of one commit, and
+      # it would publish a binary that the proof below never ran.
+      #
+      # The bake file attaches two attestations to the image: an SBOM,
+      # which the pinned syft scanner writes from the crates that `cargo
+      # auditable` recorded in the binary and from the base's packages,
+      # and the build's provenance in max mode, which records the
+      # Dockerfile, the context's commit, and the digest of each base
+      # image. buildx stores both in the image's index, so the index
+      # digest covers them.
+      #
+      # The bake file writes the OCI labels and annotations from the
+      # values below. The image's creation time is the commit's, in place
+      # of the wall clock, so the same commit builds the same config. It
+      # is set on the output. As the SOURCE_DATE_EPOCH variable, it would
+      # change the directory that the Dockerfile's first WORKDIR creates,
+      # and every layer after it would miss the cache and compile again.
+      # --metadata-file is where bake writes the digest of the pushed
+      # index. A push by digest takes the repository's name with no tag,
+      # so the step replaces the bake file's tags.
       - name: Build the image
-        env:
-          CACHE_TO: "true"
-        run: docker buildx bake --load corrosion
+        id: push
+        run: |
+          export SOURCE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          export REVISION="$GITHUB_SHA"
+          CREATED=$(git log -1 --format=%cI)
+          export CREATED
+          docker buildx bake corrosion \
+            --set corrosion.tags=ghcr.io/liken-sh/corrosion \
+            --set "corrosion.output=type=image,push=true,push-by-digest=true,source-date-epoch=$(git log -1 --format=%ct)" \
+            --metadata-file "$RUNNER_TEMP/metadata.json"
+          digest=$(jq -er '.corrosion["containerimage.digest"]' "$RUNNER_TEMP/metadata.json")
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
       # The runner has no peers, so nothing here replicates. What can
       # break invisibly is the dynamic closure, so the binary proves
       # that it loads its libraries by answering one flag.
       - name: Prove the image
-        run: docker run --rm "ghcr.io/liken-sh/corrosion:$VERSION" --version
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: docker run --rm "ghcr.io/liken-sh/corrosion@$DIGEST" --version
 
   release:
     needs: [test, image]
     runs-on: ubuntu-26.04
-    # packages: write pushes the image and its signature. id-token:
+    # packages: write pushes the image's tags and its signature. id-token:
     # write lets the job ask GitHub for the OIDC token that cosign
     # signs with, so only this job can sign as this workflow.
     permissions:
@@ -185,9 +218,8 @@ jobs:
       version: ${{ needs.image.outputs.version }}
     env:
       VERSION: ${{ needs.image.outputs.version }}
+      DIGEST: ${{ needs.image.outputs.digest }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -196,41 +228,25 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      # The push builds again, and every layer comes from the cache that
-      # the image job wrote, so nothing compiles. The bake file
-      # attaches two attestations to the image: an SBOM, which the
-      # pinned syft scanner writes from the crates that `cargo
-      # auditable` recorded in the binary and from the base's
-      # packages, and the build's provenance in max mode, which
-      # records the Dockerfile, the context's commit, and the digest of
-      # each base image. buildx stores both in the image's index, so
-      # the index digest covers them.
+      # The tags name the index that the image job pushed and proved.
+      # imagetools copies an index as it is, so its digest stays the same,
+      # and the step fails if it does not.
       #
-      # The bake file writes the OCI labels and annotations from the
-      # values below. The image's creation time is the commit's, in place
-      # of the wall clock, so the same commit builds the same config. It
-      # is set on the output. As the SOURCE_DATE_EPOCH variable, it would
-      # change the directory that the Dockerfile's first WORKDIR creates,
-      # and every layer after it would miss the cache and compile again.
-      # --metadata-file is where bake writes the digest of the pushed
-      # index, which the next step signs.
-      #
-      # A release moves :latest. A development build pushes only its
-      # own version, so :latest always names a release.
-      - name: Push the image
-        id: push
+      # A release moves :latest. A development build tags only its own
+      # version, so :latest always names a release.
+      - name: Tag the image
         run: |
-          export SOURCE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
-          export REVISION="$GITHUB_SHA"
-          CREATED=$(git log -1 --format=%cI)
-          export CREATED
+          image=ghcr.io/liken-sh/corrosion
+          tags=(--tag "$image:$VERSION")
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            export LATEST=true
+            tags+=(--tag "$image:latest")
           fi
-          docker buildx bake corrosion \
-            --set "corrosion.output=type=image,push=true,source-date-epoch=$(git log -1 --format=%ct)" \
-            --metadata-file "$RUNNER_TEMP/metadata.json"
-          echo "digest=$(jq -r '.corrosion["containerimage.digest"]' "$RUNNER_TEMP/metadata.json")" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools create "${tags[@]}" "$image@$DIGEST"
+          tagged=$(docker buildx imagetools inspect "$image:$VERSION" --format '{{.Manifest.Digest}}')
+          [ "$tagged" = "$DIGEST" ] || {
+            echo "$image:$VERSION is $tagged, and the image job proved $DIGEST"
+            exit 1
+          }
 
       # cosign signs keyless: it takes the job's OIDC token from the
       # two ACTIONS_ID_TOKEN_REQUEST variables, Fulcio certifies this
@@ -241,12 +257,10 @@ jobs:
       # configuration, and HOME is a writable directory for the
       # sigstore trust root that cosign fetches.
       #
-      # The signature names the digest that the push wrote, not a tag,
+      # The signature names the digest that the image job pushed, not a tag,
       # because a tag can move. That digest names the index, so one
       # signature covers the image, the SBOM, and the provenance.
       - name: Sign the image
-        env:
-          DIGEST: ${{ steps.push.outputs.digest }}
         run: |
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
             -e ACTIONS_ID_TOKEN_REQUEST_URL -e ACTIONS_ID_TOKEN_REQUEST_TOKEN \
@@ -254,7 +268,7 @@ jobs:
             "$COSIGN" sign --yes "ghcr.io/liken-sh/corrosion@$DIGEST"
           echo "ghcr.io/liken-sh/corrosion:$VERSION@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
 
-  # Trivy scans the image that the job above pushed, by its version tag,
+  # Trivy scans the image that the job above tagged, by its version tag,
   # and uploads the findings to code scanning. scan.yaml holds the scan.
   # The release job holds the credentials that push and sign, so the
   # scan runs in its own jobs, and the release job cannot write

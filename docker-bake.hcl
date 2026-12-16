@@ -72,15 +72,6 @@ variable "SYFT_SCANNER" {
   default = "docker/buildkit-syft-scanner:1.12.1@sha256:873a7458c3c8ac8e32c7b796c10e1600b07b963d2aa000a72a2d97aaaa2d6315"
 }
 
-# LATEST is "true" when the build is a release, which moves the
-# :latest tag. A development build pushes only its own version, so
-# :latest always names a release.
-variable "LATEST" { default = "false" }
-
-# CACHE_TO is "true" in the job that builds the image first. That build
-# writes the layers, and the build that pushes the image reads them.
-variable "CACHE_TO" { default = "false" }
-
 variable "corrosion" {
   default = {
     title         = "corrosion"
@@ -91,27 +82,23 @@ variable "corrosion" {
 
 # The context is the whole checkout, because the Dockerfile compiles
 # the tree it sits in. A local build is for one platform and tags
-# :local. The CI build that pushes sets REVISION, which adds the SBOM
-# and the provenance. Docker's image store keeps no
+# :local. A CI build, which sets REVISION, also writes the cache, the
+# SBOM, and the provenance. Docker's image store keeps no
 # attestations, so a build that loads the image into Docker writes
-# none, and the workflow loads one build to prove the image and then
-# pushes another. The push reuses every layer of the first build, so
-# nothing compiles twice. The SBOM comes from the crates that
-# `cargo auditable` records in the binary and from the base's
-# packages, and the provenance in max mode records the Dockerfile,
-# the context's commit, and the digest of each base image.
+# none, and the workflow pushes its one build and proves the image
+# from the registry. The SBOM comes from the crates that `cargo
+# auditable` records in the binary and from the base's packages, and
+# the provenance in max mode records the Dockerfile, the context's
+# commit, and the digest of each base image.
 target "corrosion" {
   context    = "."
   dockerfile = "liken/Dockerfile"
   platforms  = ["linux/amd64"]
-  tags = compact([
-    "ghcr.io/liken-sh/corrosion:${VERSION == "" ? "local" : VERSION}",
-    LATEST == "true" ? "ghcr.io/liken-sh/corrosion:latest" : "",
-  ])
+  tags        = ["ghcr.io/liken-sh/corrosion:${VERSION == "" ? "local" : VERSION}"]
   labels      = oci_labels(corrosion)
   annotations = oci_annotations(corrosion)
   cache-from  = ["type=registry,ref=ghcr.io/liken-sh/corrosion:buildcache"]
-  cache-to    = CACHE_TO == "true" ? ["type=registry,ref=ghcr.io/liken-sh/corrosion:buildcache,mode=max"] : []
+  cache-to    = REVISION == "" ? [] : ["type=registry,ref=ghcr.io/liken-sh/corrosion:buildcache,mode=max"]
   attest = REVISION == "" ? [] : [
     "type=sbom,generator=${SYFT_SCANNER}",
     "type=provenance,mode=max",

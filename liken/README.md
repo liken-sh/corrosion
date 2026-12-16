@@ -187,9 +187,10 @@ compiled dependencies between runs. A commit that touches only the
 workspace's own crates compiles those crates and nothing else. A
 change to `Cargo.lock` or a manifest compiles the dependencies once
 more, and the next run keeps that too. The `image` job of `liken.yaml`
-builds the image and writes that cache while the `test` job runs. The
-`release` job waits for both, then pushes the image from the cache
-and signs it.
+builds the image while the `test` job runs, and pushes it by its digest,
+with no tag. The `release` job waits for both, then tags that image and
+signs it. When a test fails, the image stays in the registry with no
+tag.
 
 The image is built from `scratch`, and a fourth stage runs
 `liken/closure.sh` to copy in the part of Debian that the binary
