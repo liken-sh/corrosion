@@ -65,6 +65,9 @@ jobs:
       RUSTUP_TOOLCHAIN: "1.100.1"
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER: cc
       RUSTFLAGS: -C force-frame-pointers -C symbol-mangling-version=v0 --cfg tokio_unstable
+      # Less debug info makes the cache below smaller, and a backtrace
+      # still names files and lines.
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
       NEXTEST_URL: https://github.com/nextest-rs/nextest/releases/download/cargo-nextest-0.9.152/cargo-nextest-0.9.152-x86_64-unknown-linux-gnu.tar.gz
       NEXTEST_SHA256: d039b43c3e0958441b6ad0a39c8884d018b3d2e8fb9928f209074b1100b5e17a
     steps:
@@ -76,6 +79,15 @@ jobs:
           curl -fsSL "$NEXTEST_URL" -o "$RUNNER_TEMP/nextest.tar.gz"
           echo "$NEXTEST_SHA256  $RUNNER_TEMP/nextest.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/nextest.tar.gz" -C "$HOME/.cargo/bin"
+
+      # The registry and the compiled dependencies, keyed on Cargo.lock,
+      # the toolchain, and the flags above. It runs after nextest's
+      # install, so the cache leaves that binary out. Only liken saves,
+      # because a cache that a tag's run saves is readable by that tag
+      # alone.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/liken' }}
 
       - name: Run the workspace's tests
         run: cargo nextest run --profile ci --workspace --locked
