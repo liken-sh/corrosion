@@ -88,19 +88,30 @@ COPY .cargo .cargo
 COPY rust-toolchain.toml .
 COPY --from=planner /recipe.json /recipe.json
 
-# Upstream's release profile keeps debug information, which makes the
-# binary 314 MiB. The environment variable overrides that one profile
-# setting in both cargo runs, so the image contains the stripped binary
-# and Cargo.toml remains as upstream wrote it.
+# These variables override three settings of upstream's release profile,
+# and Cargo.toml remains as upstream wrote it. Both cargo runs need the
+# same values, or the dependencies compile a second time.
+#
+# The profile keeps debug information, which makes the binary 314 MiB.
+# The image contains the stripped binary, so the build does not make
+# debug information that it would then remove.
+#
+# The profile compiles incrementally, which helps a workstation that
+# builds one checkout again and again. This build starts each time from
+# the dependencies alone, so it would pay for incremental state that
+# nothing reads, and take about twice as long.
+ENV CARGO_PROFILE_RELEASE_STRIP=true \
+    CARGO_PROFILE_RELEASE_DEBUG=0 \
+    CARGO_INCREMENTAL=0
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
-    CARGO_PROFILE_RELEASE_STRIP=true cargo chef cook --release --locked --bin corrosion --recipe-path /recipe.json
+    cargo chef cook --release --locked --bin corrosion --recipe-path /recipe.json
 
 # `cargo auditable` wraps rustc only for the workspace's own crates,
 # so the dependencies that the cook compiled with plain cargo keep
 # their fingerprints and do not compile again here.
 COPY . .
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git \
-    CARGO_PROFILE_RELEASE_STRIP=true cargo auditable build --release --locked --bin corrosion
+    cargo auditable build --release --locked --bin corrosion
 
 # The closure is the part of Debian that the binary loads: glibc's
 # libraries and its loader, and libgcc. The binary contains a prebuilt
