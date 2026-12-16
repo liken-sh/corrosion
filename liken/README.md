@@ -186,7 +186,10 @@ registry cache at `ghcr.io/liken-sh/corrosion:buildcache` keeps the
 compiled dependencies between runs. A commit that touches only the
 workspace's own crates compiles those crates and nothing else. A
 change to `Cargo.lock` or a manifest compiles the dependencies once
-more, and the next run keeps that too.
+more, and the next run keeps that too. The `image` job of `liken.yaml`
+builds the image and writes that cache while the `test` job runs. The
+`release` job waits for both, then pushes the image from the cache
+and signs it.
 
 The image is built from `scratch`, and a fourth stage runs
 `liken/closure.sh` to copy in the part of Debian that the binary

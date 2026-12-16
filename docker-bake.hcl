@@ -77,6 +77,10 @@ variable "SYFT_SCANNER" {
 # :latest always names a release.
 variable "LATEST" { default = "false" }
 
+# CACHE_TO is "true" in the job that builds the image first. That build
+# writes the layers, and the build that pushes the image reads them.
+variable "CACHE_TO" { default = "false" }
+
 variable "corrosion" {
   default = {
     title         = "corrosion"
@@ -87,8 +91,8 @@ variable "corrosion" {
 
 # The context is the whole checkout, because the Dockerfile compiles
 # the tree it sits in. A local build is for one platform and tags
-# :local. A CI build, which sets REVISION, also writes the cache,
-# the SBOM, and the provenance. Docker's image store keeps no
+# :local. The CI build that pushes sets REVISION, which adds the SBOM
+# and the provenance. Docker's image store keeps no
 # attestations, so a build that loads the image into Docker writes
 # none, and the workflow loads one build to prove the image and then
 # pushes another. The push reuses every layer of the first build, so
@@ -107,7 +111,7 @@ target "corrosion" {
   labels      = oci_labels(corrosion)
   annotations = oci_annotations(corrosion)
   cache-from  = ["type=registry,ref=ghcr.io/liken-sh/corrosion:buildcache"]
-  cache-to    = REVISION == "" ? [] : ["type=registry,ref=ghcr.io/liken-sh/corrosion:buildcache,mode=max"]
+  cache-to    = CACHE_TO == "true" ? ["type=registry,ref=ghcr.io/liken-sh/corrosion:buildcache,mode=max"] : []
   attest = REVISION == "" ? [] : [
     "type=sbom,generator=${SYFT_SCANNER}",
     "type=provenance,mode=max",

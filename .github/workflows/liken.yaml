@@ -92,16 +92,16 @@ jobs:
       - name: Run the workspace's tests
         run: cargo nextest run --profile ci --workspace --locked
 
-  release:
-    needs: test
+  # The image builds while the tests run, because each takes minutes and
+  # neither needs the other. This job writes only the :buildcache tag,
+  # which no cluster runs. The release job pushes the image once both jobs
+  # pass.
+  image:
     runs-on: ubuntu-26.04
-    # packages: write pushes the image and its signature. id-token:
-    # write lets the job ask GitHub for the OIDC token that cosign
-    # signs with, so only this job can sign as this workflow.
+    # packages: write pushes the layer cache.
     permissions:
       contents: read
       packages: write
-      id-token: write
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -155,12 +155,14 @@ jobs:
 
       # The image's build is the `corrosion` target of docker-bake.hcl,
       # the same target that `make -C liken image` builds on a
-      # workstation. It reads the :buildcache tag beside the image, so
-      # a tag's release of a commit whose development build already ran
-      # here rebuilds nothing. This build loads the image into Docker
-      # for the proof below, and Docker's image store keeps no
-      # attestations, so the push is a second build.
+      # workstation. It reads and writes the :buildcache tag beside the
+      # image, so the release job finds every layer there, and so does a
+      # tag's run on a commit that liken already built. This build loads
+      # the image into Docker for the proof below, and Docker's image
+      # store keeps no attestations, so the push is a second build.
       - name: Build the image
+        env:
+          CACHE_TO: "true"
         run: docker buildx bake --load corrosion
 
       # The runner has no peers, so nothing here replicates. What can
@@ -169,8 +171,33 @@ jobs:
       - name: Prove the image
         run: docker run --rm "ghcr.io/liken-sh/corrosion:$VERSION" --version
 
-      # The push builds again on the same builder, so every layer comes
-      # from the build above and nothing compiles. The bake file
+  release:
+    needs: [test, image]
+    runs-on: ubuntu-26.04
+    # packages: write pushes the image and its signature. id-token:
+    # write lets the job ask GitHub for the OIDC token that cosign
+    # signs with, so only this job can sign as this workflow.
+    permissions:
+      contents: read
+      packages: write
+      id-token: write
+    outputs:
+      version: ${{ needs.image.outputs.version }}
+    env:
+      VERSION: ${{ needs.image.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # The push builds again, and every layer comes from the cache that
+      # the image job wrote, so nothing compiles. The bake file
       # attaches two attestations to the image: an SBOM, which the
       # pinned syft scanner writes from the crates that `cargo
       # auditable` recorded in the binary and from the base's
@@ -180,9 +207,11 @@ jobs:
       # the index digest covers them.
       #
       # The bake file writes the OCI labels and annotations from the
-      # four values below. SOURCE_DATE_EPOCH is the commit's time, which
-      # BuildKit uses as the image config's creation time in place of
-      # the wall clock, so the same commit builds the same config.
+      # values below. The image's creation time is the commit's, in place
+      # of the wall clock, so the same commit builds the same config. It
+      # is set on the output. As the SOURCE_DATE_EPOCH variable, it would
+      # change the directory that the Dockerfile's first WORKDIR creates,
+      # and every layer after it would miss the cache and compile again.
       # --metadata-file is where bake writes the digest of the pushed
       # index, which the next step signs.
       #
@@ -194,12 +223,13 @@ jobs:
           export SOURCE="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
           export REVISION="$GITHUB_SHA"
           CREATED=$(git log -1 --format=%cI)
-          SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
-          export CREATED SOURCE_DATE_EPOCH
+          export CREATED
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             export LATEST=true
           fi
-          docker buildx bake --push --metadata-file "$RUNNER_TEMP/metadata.json" corrosion
+          docker buildx bake corrosion \
+            --set "corrosion.output=type=image,push=true,source-date-epoch=$(git log -1 --format=%ct)" \
+            --metadata-file "$RUNNER_TEMP/metadata.json"
           echo "digest=$(jq -r '.corrosion["containerimage.digest"]' "$RUNNER_TEMP/metadata.json")" >> "$GITHUB_OUTPUT"
 
       # cosign signs keyless: it takes the job's OIDC token from the
